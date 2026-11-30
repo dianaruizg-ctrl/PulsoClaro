@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14213d">
+<title>PulsoClaro · Monitor de signos vitales</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314213d'/%3E%3Cpath d='M5 17h6l2.5-6 4 12 2.5-6H27' fill='none' stroke='%23f2a541' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f6f5f1;--card:#fff;--ink:#151a22;--muted:#6b7079;--line:#e8e5de;
+  --brand:#14213d;--gold:#f2a541;
+  --ok:#15803d;--okbg:#e9f6ee;--bad:#dc2626;--badbg:#fdeeee;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+.bar{display:flex;align-items:center;gap:10px;max-width:980px;margin:auto;padding:16px 16px 8px}
+.mark{width:36px;height:36px;flex:none}
+.mark .tr{stroke-dasharray:12 62;animation:ecg 2s linear infinite}
+@keyframes ecg{from{stroke-dashoffset:74}to{stroke-dashoffset:0}}
+.name{font-weight:800;font-size:1.2rem;letter-spacing:-.03em;line-height:1.1}
+.name span{color:var(--muted);font-weight:500;font-size:.78rem;letter-spacing:0;display:block}
+.stat{margin-left:auto;display:flex;gap:6px}
+.stat button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 11px;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.stat b{color:var(--ink);font-family:var(--mono)}
+.stat .al{border-color:#f5c2c2;background:var(--badbg);color:var(--bad)}
+.stat .al b{color:var(--bad)}
+.wrap{max-width:980px;margin:auto;padding:0 16px 28px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 12px}
+@media(min-width:900px){.tiles{grid-template-columns:repeat(10,1fr)}}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 2px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:.72rem;font-weight:600;transition:transform .1s,background .15s,border-color .15s}
+.tile svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile:hover{border-color:#c9c4b8}
+.tile:active{transform:scale(.95)}
+.tile[aria-current="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.tile[aria-current="true"]::after{content:"";position:absolute;bottom:4px;width:18px;height:3px;border-radius:2px;background:var(--gold)}
+.bdg{position:absolute;top:4px;right:5px;background:var(--bad);color:#fff;font-size:.6rem;min-width:16px;height:16px;border-radius:8px;display:grid;place-items:center;padding:0 4px;font-family:var(--mono)}
+section{display:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+section.on{display:block;animation:in .2s ease}
+@keyframes in{from{opacity:0;transform:translateY(5px)}}
+.hd{margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h2{margin:0;font-size:1.2rem;letter-spacing:-.02em}
+.sub{margin:-10px 0 16px;color:var(--muted);font-size:.9rem}
+.exs{display:flex;gap:6px;flex-wrap:wrap}
+.ex{border:1px dashed #cfcabe;background:none;color:var(--muted);font-size:.76rem;padding:5px 10px;border-radius:999px;transition:color .15s,border-color .15s}
+.ex:hover{color:var(--brand);border-color:var(--brand)}
+.row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.fld{display:block;font-size:.76rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.fld div{display:flex;align-items:center;margin-top:6px;background:var(--bg);border:1.5px solid transparent;border-radius:11px;transition:border-color .15s,background .15s}
+.fld div:focus-within{border-color:var(--brand);background:#fff}
+.fld input{flex:1;min-width:0;border:0;background:none;padding:12px;font:inherit;font-size:1.05rem;font-family:var(--mono);color:var(--ink);outline:none;text-transform:none;letter-spacing:0}
+.fld input[type=text]{font-family:inherit}
+.fld small{padding:0 12px;color:var(--muted);font-size:.76rem;text-transform:none;letter-spacing:0;font-weight:500;white-space:nowrap}
+input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.go{display:inline-flex;align-items:center;gap:10px;border:0;background:var(--brand);color:#fff;font-weight:700;padding:12px 20px;border-radius:11px;transition:transform .1s,filter .15s}
+.go:hover{filter:brightness(1.25)}
+.go:active{transform:scale(.97)}
+.go kbd{font:inherit;font-size:.72rem;opacity:.55;border:1px solid rgba(255,255,255,.4);border-radius:5px;padding:0 5px}
+.go.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--line)}
+.go.ghost:hover{border-color:var(--brand);filter:none}
+.go.danger{color:var(--bad)}
+.err{display:none;margin-top:14px;color:var(--bad);font-weight:600;font-size:.9rem;padding-left:12px;border-left:3px solid var(--bad)}
+.err.on{display:block;animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.out{margin-top:18px}
+.out:empty{display:none}
+.read{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:18px;border-radius:14px;background:var(--bg)}
+.read.ok{background:var(--okbg)}
+.read.bad{background:var(--badbg);animation:ring 1.4s ease-out 2}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}100%{box-shadow:0 0 0 12px rgba(220,38,38,0)}}
+.num{font-family:var(--mono);font-size:2.5rem;font-weight:700;letter-spacing:-.04em;line-height:1}
+.read.ok .num{color:var(--ok)}
+.read.bad .num{color:var(--bad)}
+.unit{color:var(--muted);font-size:.9rem}
+.chip{margin-left:auto;padding:6px 13px;border-radius:999px;font-weight:700;font-size:.85rem;color:#fff;background:var(--ok)}
+.chip.bad{background:var(--bad)}
+.gauge{position:relative;display:flex;height:8px;margin:26px 2px 4px}
+.gauge span{position:relative;height:100%}
+.gauge span:first-child{border-radius:4px 0 0 4px}
+.gauge span:last-of-type{border-radius:0 4px 4px 0}
+.gauge .g-ok{background:#8fd0a6}.gauge .g-bad{background:#f2a5a5}
+.gauge i{position:absolute;top:-19px;left:0;right:0;text-align:center;font-style:normal;font-size:.68rem;color:var(--muted);white-space:nowrap}
+.gauge b{position:absolute;top:-5px;width:4px;height:18px;border-radius:2px;background:var(--ink);transform:translateX(-50%);transition:left .6s cubic-bezier(.2,.8,.2,1)}
+.note{font-size:.8rem;color:var(--muted);margin:10px 0 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+th.n{font-family:inherit}
+tbody tr{transition:background .12s}
+tr.click{cursor:pointer}
+tr.click:hover{background:var(--bg)}
+tr.hl td{background:#fff4e2;font-weight:700}
+tr.redo td{color:var(--bad)}
+.tw{overflow-x:auto;margin-top:12px}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--brand);font-weight:600;font-size:.86rem;list-style:none}
+summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
+details[open] summary::before{transform:rotate(90deg)}
+.chart{position:relative;margin-top:16px;padding:10px 6px 6px;border:1px solid var(--line);border-radius:14px}
+.chart canvas{width:100%;height:260px;display:block;touch-action:pan-y;cursor:crosshair}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:.76rem;font-family:var(--mono);padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .1s;line-height:1.4}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.78rem;color:var(--muted);padding:4px 8px 2px}
+.legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:6px}
+.legend span.dash::before{background:repeating-linear-gradient(90deg,var(--c) 0 4px,transparent 4px 7px)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chips span{background:var(--bg);border-radius:999px;padding:5px 5px 5px 12px;font-family:var(--mono);font-size:.9rem;display:inline-flex;gap:4px;align-items:center;animation:in .15s}
+.x{border:0;background:none;color:var(--muted);width:26px;height:26px;border-radius:50%;font-size:1rem;line-height:1}
+.x:hover{background:var(--line);color:var(--ink)}
+.prow{display:grid;grid-template-columns:24px 1.5fr 1fr 1fr 30px;gap:8px;align-items:end;margin-top:10px;animation:in .15s}
+.prow .fld{min-width:0}
+.prow .idx{font-family:var(--mono);color:var(--muted);font-size:.8rem;padding-bottom:14px}
+.prow .x{margin-bottom:9px}
+@media(max-width:560px){
+  .prow{grid-template-columns:1fr 1fr 30px;padding-top:10px;border-top:1px solid var(--line)}
+  .prow .idx{display:none}
+  .prow .fld:nth-of-type(1){grid-column:1/3}
+  .prow .x{grid-row:1;grid-column:3}
+}
+.ncount{font-family:var(--mono);font-size:.85rem;color:var(--muted);margin-top:12px}
+.sum{display:grid;gap:9px;margin-top:16px}
+.sum div{display:grid;grid-template-columns:86px 1fr 22px;align-items:center;gap:10px;font-size:.85rem}
+.sum i{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}
+.sum i b{display:block;height:100%;width:0;border-radius:4px;background:var(--bad);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.sum .nrm i b{background:var(--ok)}
+.sum em{font-style:normal;font-family:var(--mono);font-weight:700;text-align:right}
+.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-weight:700;font-size:.76rem;color:#fff;background:var(--bad);white-space:nowrap}
+.pill.ok{background:var(--ok)}
+.seg{display:inline-flex;background:var(--bg);border-radius:10px;padding:3px;margin-top:16px}
+.seg button{border:0;background:none;padding:7px 14px;border-radius:8px;font-size:.84rem;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.log{list-style:none;margin:12px 0 0;padding:0}
+.log li{display:grid;grid-template-columns:150px 1fr auto;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line);font-size:.9rem;align-items:center}
+.log time{color:var(--muted);font-family:var(--mono);font-size:.76rem}
+.log .v{font-family:var(--mono);font-weight:700}
+.log li.al .d{color:var(--bad);font-weight:700}
+.log li.al .d::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-right:8px;vertical-align:middle}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:.9rem;border:1.5px dashed var(--line);border-radius:14px;margin-top:14px}
+.toast{white-space:nowrap;position:fixed;left:50%;bottom:20px;transform:translate(-50%,30px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;border-radius:12px;padding:10px 10px 10px 16px;font-size:.88rem;display:flex;align-items:center;gap:12px;transition:.2s;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.bad{background:var(--bad)}
+.toast button{border:0;background:rgba(255,255,255,.16);color:#fff;border-radius:8px;padding:5px 10px;font-weight:600;font-size:.8rem}
+footer{max-width:980px;margin:auto;padding:0 16px 26px;color:var(--muted);font-size:.76rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+@media(max-width:560px){
+  section{padding:18px}
+  .tile{font-size:.64rem;padding:10px 1px 9px}
+  .num{font-size:2.1rem}
+  .log li{grid-template-columns:1fr auto;gap:2px 10px}
+  .log time{grid-column:1/-1}
+  table{font-size:.84rem}
+  th,td{padding:8px 6px}
+  .stat .tot{display:none}
+  .kh{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <svg class="mark" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#14213d"/><path d="M5 19h7l3-7 5 14 3-7h8" fill="none" stroke="#f2a541" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/><path class="tr" d="M5 19h7l3-7 5 14 3-7h8" fill="none" stroke="#ffd08a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="name">PulsoClaro<span>Monitor de signos vitales</span></div>
+  <div class="stat">
+    <button class="al" id="stAl" hidden title="Ver alertas"><b id="nAl">0</b> alertas</button>
+    <button class="tot" id="stTot" title="Ver historial"><b id="nTot">0</b> registros</button>
+  </div>
+</header>
+
+<div class="wrap">
+<nav class="tiles" aria-label="Opciones">
+  <button class="tile" data-op="1"><svg viewBox="0 0 24 24"><path d="M2 12h4l2.5-6 4.5 12 2.5-6H22"/></svg>Pulso</button>
+  <button class="tile" data-op="2"><svg viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v6"/></svg>Temp.</button>
+  <button class="tile" data-op="3"><svg viewBox="0 0 24 24"><path d="M12 3s6 6.8 6 11a6 6 0 0 1-12 0c0-4.2 6-11 6-11z"/></svg>Glucosa</button>
+  <button class="tile" data-op="4"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Bacterias</button>
+  <button class="tile" data-op="5"><svg viewBox="0 0 24 24"><rect x="2.8" y="8.5" width="18.4" height="7" rx="3.5" transform="rotate(-40 12 12)"/><path d="M9.7 9.3l4.6 5.4"/></svg>Fármaco</button>
+  <button class="tile" data-op="6"><svg viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0"/><path d="M12 17l4-5"/></svg>Presión</button>
+  <button class="tile" data-op="7"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/></svg>FC máx</button>
+  <button class="tile" data-op="8"><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v7M7 10.5h10M9 21l3-6.5 3 6.5"/></svg>IMC</button>
+  <button class="tile" data-op="9"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.3A5 5 0 0 1 21 19.5"/></svg>Pacientes</button>
+  <button class="tile" data-op="10"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Historial<span class="bdg" id="bdg" hidden>0</span></button>
+</nav>
+
+<main>
+<section id="op1">
+  <div class="hd"><h2>Frecuencia cardiaca</h2><div class="exs"><button class="ex" data-ex='{"fcLat":30}'>30 latidos</button><button class="ex" data-ex='{"fcLat":18}'>18 latidos</button></div></div>
+  <p class="sub">Latidos en 15 s × 4 = lpm.</p>
+  <form data-op="1" novalidate>
+    <div class="row"><label class="fld">Latidos en 15 s<div><input id="fcLat" type="number" inputmode="decimal" step="any" placeholder="18"><small>latidos</small></div></label></div>
+    <div class="acts"><button class="go">Clasificar <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err1"></div><div class="out" id="res1"></div>
+</section>
+
+<section id="op2">
+  <div class="hd"><h2>Conversión de temperatura</h2><div class="exs"><button class="ex" data-ex='{"tIni":35,"tFin":40}'>35 a 40 °C</button></div></div>
+  <p class="sub">Se omiten las temperaturas pares.</p>
+  <form data-op="2" novalidate>
+    <div class="row">
+      <label class="fld">Inicial<div><input id="tIni" type="number" inputmode="decimal" step="any" placeholder="35"><small>°C</small></div></label>
+      <label class="fld">Final<div><input id="tFin" type="number" inputmode="decimal" step="any" placeholder="40"><small>°C</small></div></label>
+    </div>
+    <div class="acts"><button class="go">Generar tabla <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err2"></div><div class="out" id="res2"></div>
+</section>
+
+<section id="op3">
+  <div class="hd"><h2>Promedio de glucosa</h2><div class="exs"><button class="ex" id="ex3">90 · 100 · 110</button></div></div>
+  <p class="sub">Escribe cada lectura y presiona Enter.</p>
+  <form data-op="3" novalidate>
+    <div class="row"><label class="fld">Lectura<div><input id="gIn" type="number" inputmode="decimal" step="any" placeholder="100"><small>mg/dL</small></div></label></div>
+    <div class="chips" id="gChips"></div>
+    <p class="ncount" id="gK">k = 0 lecturas</p>
+    <div class="acts"><button class="go ghost" type="button" id="gAdd">+ Agregar lectura</button><button class="go">Calcular promedio</button></div>
+  </form>
+  <div class="err" id="err3"></div><div class="out" id="res3"></div>
+</section>
+
+<section id="op4">
+  <div class="hd"><h2>Crecimiento bacteriano</h2><div class="exs"><button class="ex" data-ex='{"bP":100,"bR":0.2,"bL":1000}'>100 · 0.2 · 1000</button></div></div>
+  <p class="sub">P = P × (1 + r) cada hora, hasta superar el límite.</p>
+  <form data-op="4" novalidate>
+    <div class="row">
+      <label class="fld">Población inicial<div><input id="bP" type="number" inputmode="decimal" step="any" placeholder="100"><small>bact.</small></div></label>
+      <label class="fld">Tasa por hora<div><input id="bR" type="number" inputmode="decimal" step="any" placeholder="0.2"><small>decimal</small></div></label>
+      <label class="fld">Límite<div><input id="bL" type="number" inputmode="decimal" step="any" placeholder="1000"><small>bact.</small></div></label>
+    </div>
+    <div class="acts"><button class="go">Simular <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err4"></div><div class="out" id="res4"></div>
+</section>
+
+<section id="op5">
+  <div class="hd"><h2>Eliminación de un fármaco</h2><div class="exs"><button class="ex" data-ex='{"fC":100,"fK":0.15,"fMin":40,"fN":8}'>100 · 0.15 · 40 · 8 h</button></div></div>
+  <p class="sub">C = C × (1 − k) cada hora.</p>
+  <form data-op="5" novalidate>
+    <div class="row">
+      <label class="fld">Concentración inicial<div><input id="fC" type="number" inputmode="decimal" step="any" placeholder="100"><small>mg/L</small></div></label>
+      <label class="fld">Fracción eliminada<div><input id="fK" type="number" inputmode="decimal" step="any" placeholder="0.15"><small>por hora</small></div></label>
+      <label class="fld">Concentración mínima<div><input id="fMin" type="number" inputmode="decimal" step="any" placeholder="40"><small>mg/L</small></div></label>
+      <label class="fld">Horas<div><input id="fN" type="number" inputmode="numeric" step="1" placeholder="8"><small>h</small></div></label>
+    </div>
+    <div class="acts"><button class="go">Simular <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err5"></div><div class="out" id="res5"></div>
+</section>
+
+<section id="op6">
+  <div class="hd"><h2>Presión arterial</h2><div class="exs"><button class="ex" data-ex='{"pS":145}'>145</button><button class="ex" data-ex='{"pS":110}'>110</button></div></div>
+    <form data-op="6" novalidate>
+    <div class="row"><label class="fld">Sistólica<div><input id="pS" type="number" inputmode="decimal" step="any" placeholder="118"><small>mmHg</small></div></label></div>
+    <div class="acts"><button class="go">Clasificar <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err6"></div><div class="out" id="res6"></div>
+</section>
+
+<section id="op7">
+  <div class="hd"><h2>Frecuencia cardiaca máxima</h2><div class="exs"><button class="ex" data-ex='{"eIni":20,"eFin":23}'>20 a 23 años</button></div></div>
+  <p class="sub">Toca una fila para consultarla.</p>
+  <form data-op="7" novalidate>
+    <div class="row">
+      <label class="fld">Edad inicial<div><input id="eIni" type="number" inputmode="numeric" step="1" placeholder="20"><small>años</small></div></label>
+      <label class="fld">Edad final<div><input id="eFin" type="number" inputmode="numeric" step="1" placeholder="23"><small>años</small></div></label>
+    </div>
+    <div class="acts"><button class="go">Generar tabla <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err7"></div><div class="out" id="res7"></div>
+  <form data-op="7q" id="q7" hidden novalidate>
+    <div class="row" style="margin-top:18px"><label class="fld">Edad a consultar<div><input id="eQ" type="number" inputmode="numeric" step="1" placeholder="22"><small>años</small></div></label></div>
+    <div class="acts"><button class="go ghost">Consultar</button></div>
+  </form>
+  <div class="err" id="err7q"></div><div class="out" id="res7q"></div>
+</section>
+
+<section id="op8">
+  <div class="hd"><h2>Índice de masa corporal</h2><div class="exs"><button class="ex" data-ex='{"iP":70,"iE":1.75}'>70 kg · 1.75 m</button><button class="ex" data-ex='{"iP":-5,"iE":1.7}'>peso −5</button></div></div>
+    <form data-op="8" novalidate>
+    <div class="row">
+      <label class="fld">Peso<div><input id="iP" type="number" inputmode="decimal" step="any" placeholder="70"><small>kg</small></div></label>
+      <label class="fld">Estatura<div><input id="iE" type="number" inputmode="decimal" step="any" placeholder="1.75"><small>m</small></div></label>
+    </div>
+    <div class="acts"><button class="go">Calcular <kbd class="kh">↵</kbd></button></div>
+  </form>
+  <div class="err" id="err8"></div><div class="out" id="res8"></div>
+</section>
+
+<section id="op9">
+  <div class="hd"><h2>Evaluación de N pacientes</h2><div class="exs"><button class="ex" id="ex9">Cargar 3 de ejemplo</button></div></div>
+  <p class="sub">Usa datos inventados.</p>
+  <form data-op="9" novalidate>
+    <div id="pRows"></div>
+    <p class="ncount" id="pN">N = 0 pacientes</p>
+    <div class="acts"><button class="go ghost" type="button" id="pAdd">+ Agregar paciente</button><button class="go">Evaluar</button></div>
+  </form>
+  <div class="err" id="err9"></div><div class="out" id="res9"></div>
+</section>
+
+<section id="op10">
+  <div class="hd"><h2>Historial</h2></div>
+    <div class="acts" style="margin-top:0">
+    <button class="go" id="dlLog">↓ bitacora.txt</button>
+    <button class="go ghost" id="dlRep">↓ reporte_pacientes.txt</button>
+    <button class="go ghost danger" id="clr">Borrar</button>
+  </div>
+  <div class="err" id="err10"></div>
+  <div class="seg"><button data-f="todo" aria-pressed="true">Todo</button><button data-f="al" aria-pressed="false">Solo alertas</button></div>
+  <div id="logBox"></div>
+</section>
+</main>
+</div>
+
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastB">Ver</button></div>
+
+<script>
+/*LOGIC-START*/
+const MESES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const p2 = n => String(n).padStart(2, '0');
+function fechaMatlab(d) { // mismo formato que char(datetime('now'))
+  return p2(d.getDate()) + '-' + MESES[d.getMonth()] + '-' + d.getFullYear() + ' ' +
+         p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+}
+function lineaBitacora(fecha, descripcion, valor) { // '%s | %s | %.2f'
+  return fecha + ' | ' + descripcion + ' | ' + valor.toFixed(2);
+}
+const modM = (a, b) => ((a % b) + b) % b; // mod de MATLAB
+
+// Opción 1
+function frecuenciaCardiaca(latidos) {
+  const lpm = latidos * 4;
+  if (lpm < 60)   return { lpm, clase: 'Bradicardia', alerta: true,  desc: 'ALERTA Bradicardia (lpm)' };
+  if (lpm <= 100) return { lpm, clase: 'Normal',      alerta: false, desc: 'Frecuencia cardiaca (lpm)' };
+  return              { lpm, clase: 'Taquicardia', alerta: true,  desc: 'ALERTA Taquicardia (lpm)' };
+}
+// Opción 2
+function tablaTemperatura(tempIni, tempFin) {
+  const filas = [];
+  const n = Math.floor(tempFin - tempIni + 1e-9);
+  for (let i = 0; i <= n; i++) {
+    const C = tempIni + i;
+    if (modM(C, 2) === 0) continue;
+    filas.push({ C, F: C * 9 / 5 + 32 });
+  }
+  return filas;
+}
+// Opción 3
+function promedioGlucosa(k, lecturas) {
+  if (k <= 0) return { error: 'Error, el número de lecturas debe ser mayor que 0' };
+  let suma = 0;
+  for (let i = 0; i < k; i++) suma += lecturas[i];
+  return { promedio: suma / k };
+}
+// Opción 4
+function crecimientoBacteriano(P, r, L) {
+  if (r <= 0) return { error: 'La tasa debe ser mayor que 0' };
+  if (P <= 0) return { error: 'La población inicial debe ser mayor que 0' }; // protección: con P ≤ 0 el ciclo nunca termina
+  let t = 0;
+  const horas = [0], bacterias = [P];
+  while (P <= L) {
+    t = t + 1;
+    P = P * (1 + r);
+    horas.push(t); bacterias.push(P);
+    if (t > 5000) return { error: 'La simulación pasó de 5000 horas. Revisa la tasa o el límite.' };
+  }
+  return { t, horas, bacterias };
+}
+// Opción 5
+function eliminacionFarmaco(C, k, Cmin, N) {
+  if (k <= 0 || k >= 1) return { error: 'k debe estar entre 0 y 1, sin incluirlos' };
+  const n = Math.floor(N);
+  if (n > 1000) return { error: 'Usa máximo 1000 horas para la simulación.' };
+  const horas = [0], concentracion = [C], filas = [];
+  for (let h = 1; h <= n; h++) {
+    C = C * (1 - k);
+    horas.push(h); concentracion.push(C);
+    filas.push({ h, C, redosificar: C < Cmin });
+  }
+  return { Cfinal: C, horas, concentracion, filas };
+}
+// Opción 6
+function clasificarPresion(sistolica) {
+  if (sistolica <= 0) return { error: 'Valor inválido, debe ser mayor que 0' };
+  if (sistolica < 120) return { clase: 'Normal',  alerta: false, desc: 'Presión sistólica (mmHg)' };
+  if (sistolica < 140) return { clase: 'Elevada', alerta: true,  desc: 'ALERTA Presión elevada (mmHg)' };
+  return                      { clase: 'Alta',    alerta: true,  desc: 'ALERTA Presión alta (mmHg)' };
+}
+// Opción 7
+function tablaFCMax(edadIni, edadFin) {
+  if (edadFin < edadIni) return { error: 'La edad final no puede ser menor que la edad inicial' };
+  const n = edadFin - edadIni + 1;
+  if (n > 150) return { error: 'Usa un rango de máximo 150 edades.' };
+  const tabla = [];
+  for (let edad = edadIni; edad <= edadFin; edad++) {
+    const fcmax = 220 - edad;
+    tabla.push([edad, fcmax, fcmax * 0.50, fcmax * 0.85]);
+  }
+  return { tabla, filas: tabla.length, columnas: 4 };
+}
+function consultarEdad(tabla, edadIni, edadFin, edadConsulta) {
+  if (edadConsulta < edadIni || edadConsulta > edadFin)
+    return { error: 'La edad debe estar entre ' + edadIni + ' y ' + edadFin + '.' };
+  const fila = edadConsulta - edadIni + 1; // se suma 1 porque las filas empiezan en 1
+  return { fila, datos: tabla[fila - 1] };
+}
+// Opción 8 y funciones de IMC
+function obtenerIMC(peso, estatura) { return peso / estatura ** 2; }
+function clasificarIMC(imc) {
+  if (imc < 18.5) return 'Bajo peso';
+  if (imc < 25)   return 'Normal';
+  if (imc < 30)   return 'Sobrepeso';
+  return 'Obesidad';
+}
+function calculoIMC(peso, estatura) {
+  if (peso <= 0)     return { error: 'Valor inválido, el peso debe ser mayor que 0' };
+  if (estatura <= 0) return { error: 'Valor inválido, la estatura debe ser mayor que 0' };
+  return { IMC: peso / estatura ** 2 };
+}
+// Opción 9
+function evaluarPacientes(pacientes) {
+  if (pacientes.length <= 0) return { error: 'N debe ser mayor que 0.' };
+  const errores = [];
+  pacientes.forEach((p, i) => {
+    if (!p.nombre)       errores.push('Paciente ' + (i + 1) + ': escribe el nombre.');
+    if (!(p.peso > 0))     errores.push('Paciente ' + (i + 1) + ': el peso debe ser mayor que 0.');
+    if (!(p.estatura > 0)) errores.push('Paciente ' + (i + 1) + ': la estatura debe ser mayor que 0.');
+  });
+  if (errores.length) return { error: errores.join(' ') };
+  const cuenta = { 'Bajo peso': 0, 'Normal': 0, 'Sobrepeso': 0, 'Obesidad': 0 };
+  const filas = pacientes.map(p => {
+    const imc = obtenerIMC(p.peso, p.estatura);
+    const categoria = clasificarIMC(imc);
+    cuenta[categoria]++;
+    return { ...p, imc, categoria };
+  });
+  let rep = 'REPORTE DE PACIENTES\n';
+  rep += 'Nombre | Peso (kg) | Estatura (m) | IMC | Categoría\n';
+  filas.forEach(f => {
+    rep += f.nombre + ' | ' + f.peso.toFixed(1) + ' | ' + f.estatura.toFixed(2) + ' | ' + f.imc.toFixed(1) + ' | ' + f.categoria + '\n';
+  });
+  rep += 'Bajo peso: ' + cuenta['Bajo peso'] + '\n';
+  rep += 'Normal: ' + cuenta['Normal'] + '\n';
+  rep += 'Sobrepeso: ' + cuenta['Sobrepeso'] + '\n';
+  rep += 'Obesidad: ' + cuenta['Obesidad'] + '\n';
+  return { filas, cuenta, reporte: rep, N: pacientes.length };
+}
+/*LOGIC-END*/
+
+// ===================== Interfaz =====================
+const $ = id => document.getElementById(id);
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEY_LOG = 'pulsoclaro_bitacora', KEY_REP = 'pulsoclaro_reporte';
+const store = {
+  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: k => { try { localStorage.removeItem(k); } catch (e) {} }
+};
+let bitacora = []; try { bitacora = JSON.parse(store.get(KEY_LOG) || '[]'); } catch (e) {}
+let reporte = store.get(KEY_REP) || '';
+let filtro = 'todo', t7 = null, lect3 = [], nRow = 0;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const f1 = x => x.toFixed(1), f2 = x => x.toFixed(2);
+const fmtN = x => Number.isInteger(x) ? String(x) : String(+x.toFixed(4));
+const esAlerta = l => (l.split(' | ')[1] || '').startsWith('ALERTA');
+
+function registrarEvento(descripcion, valor) {
+  bitacora.push(lineaBitacora(fechaMatlab(new Date()), descripcion, valor));
+  store.set(KEY_LOG, JSON.stringify(bitacora));
+  contadores();
+  const al = descripcion.startsWith('ALERTA');
+  toast(al ? '⚠ Alerta · ' + descripcion.replace('ALERTA ', '').replace(/\s*\(.*\)/, '') : 'Guardado en la bitácora', al);
+}
+function contadores() {
+  const a = bitacora.filter(esAlerta).length;
+  $('nTot').textContent = bitacora.length; $('nAl').textContent = a;
+  $('stAl').hidden = !a; $('bdg').hidden = !a; $('bdg').textContent = a;
+}
+let tt;
+function toast(txt, bad) {
+  const t = $('toast'); $('toastT').textContent = txt;
+  t.classList.toggle('bad', !!bad); t.classList.add('on');
+  clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2400);
+}
+$('toastB').onclick = () => { $('toast').classList.remove('on'); abrir(10); };
+
+// --- lectura y errores ---
+function leer(id, nombre) {
+  const v = $(id).value.trim();
+  if (v === '') { $(id).focus(); throw new Error('Escribe un valor en “' + nombre + '”.'); }
+  const n = Number(v);
+  if (!Number.isFinite(n)) throw new Error('“' + nombre + '” debe ser un número.');
+  return n;
+}
+const entero = (n, nombre) => { if (!Number.isInteger(n)) throw new Error('“' + nombre + '” debe ser un número entero.'); return n; };
+function showErr(op, msg) { const e = $('err' + op); e.textContent = msg; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); const r = $('res' + op); if (r) r.innerHTML = ''; }
+const clearErr = op => $('err' + op).classList.remove('on');
+
+// --- piezas visuales ---
+function lectura(valor, dec, unidad, estado, alerta) {
+  return '<div class="read ' + (estado ? (alerta ? 'bad' : 'ok') : '') + '"><span class="num" data-to="' + valor + '" data-dec="' + dec + '">' + valor.toFixed(dec) + '</span>' +
+    '<span class="unit">' + unidad + '</span>' + (estado ? '<span class="chip' + (alerta ? ' bad' : '') + '">' + (alerta ? '⚠ ' : '✓ ') + esc(estado) + '</span>' : '') + '</div>';
+}
+function gauge(val, min, max, zonas) {
+  let h = '<div class="gauge">', prev = min;
+  zonas.forEach(z => { const hasta = Math.min(z.hasta, max); h += '<span class="g-' + z.c + '" style="width:' + ((hasta - prev) / (max - min) * 100) + '%"><i>' + z.t + '</i></span>'; prev = hasta; });
+  const pos = Math.max(0, Math.min(100, (val - min) / (max - min) * 100));
+  return h + '<b data-left="' + pos + '" style="left:0%"></b></div>';
+}
+function animar(box) {
+  box.querySelectorAll('.num[data-to]').forEach(el => {
+    const to = +el.dataset.to, dec = +el.dataset.dec;
+    if (RM) return;
+    const t0 = performance.now(), d = 550;
+    const step = t => { const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3); el.textContent = (to * e).toFixed(dec); if (k < 1) requestAnimationFrame(step); else el.textContent = to.toFixed(dec); };
+    requestAnimationFrame(step);
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    box.querySelectorAll('.gauge b').forEach(b => b.style.left = b.dataset.left + '%');
+    box.querySelectorAll('.sum i b').forEach(b => b.style.width = b.dataset.w + '%');
+  }));
+}
+function pintar(op, html) { const r = $('res' + op); r.innerHTML = html; animar(r); }
+
+// --- navegación ---
+const fino = matchMedia('(pointer:fine)').matches;
+function abrir(op) {
+  op = String(op);
+  document.querySelectorAll('.tile').forEach(b => b.setAttribute('aria-current', b.dataset.op === op ? 'true' : 'false'));
+  document.querySelectorAll('main section').forEach(s => s.classList.toggle('on', s.id === 'op' + op));
+  if (op === '10') pintarHistorial();
+  const sec = $('op' + op);
+  requestAnimationFrame(() => sec.querySelectorAll('canvas').forEach(c => c._cfg && drawChart(c, c._cfg)));
+  if (fino) { const i = sec.querySelector('input'); if (i) i.focus({ preventScroll: true }); }
+  try { history.replaceState(null, '', '#' + op); } catch (e) {}
+}
+document.querySelectorAll('.tile').forEach(b => b.onclick = () => abrir(b.dataset.op));
+$('stAl').onclick = () => { filtro = 'al'; abrir(10); };
+$('stTot').onclick = () => { filtro = 'todo'; abrir(10); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[0-9]$/.test(e.key)) abrir(e.key === '0' ? 10 : e.key);
+});
+
+// --- gráficas ---
+function paso(r, n) { const raw = r / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+function drawChart(cv, cfg, prog = 1, hi = -1) {
+  cv._cfg = cfg;
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  const dpr = window.devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const m = { l: 58, r: 12, t: 12, b: 40 };
+  let xs = [], ys = []; cfg.series.forEach(s => { xs = xs.concat(s.x); ys = ys.concat(s.y); });
+  if (cfg.hline) ys.push(cfg.hline.y);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(0, ...ys), y1 = Math.max(...ys);
+  if (x1 === x0) x1 = x0 + 1; if (y1 === y0) y1 = y0 + 1;
+  const sy = paso(y1 - y0, 4); y0 = Math.floor(y0 / sy) * sy; y1 = Math.ceil(y1 / sy) * sy;
+  const sx = Math.max(1, paso(x1 - x0, Math.max(2, Math.floor((W - m.l) / 56))));
+  const X = v => m.l + (v - x0) / (x1 - x0) * (W - m.l - m.r), Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  cv._X = X; cv._Y = Y;
+  g.font = '11px ui-monospace,Menlo,Consolas,monospace'; g.fillStyle = '#8a8f98'; g.strokeStyle = '#eeebe5'; g.lineWidth = 1;
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  for (let v = y0; v <= y1 + sy / 2; v += sy) { g.beginPath(); g.moveTo(m.l, Y(v)); g.lineTo(W - m.r, Y(v)); g.stroke(); g.fillText(Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('es-MX') : +v.toFixed(2), m.l - 8, Y(v)); }
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let v = Math.ceil(x0 / sx) * sx; v <= x1 + 1e-9; v += sx) g.fillText(+v.toFixed(2), X(v), H - m.b + 7);
+  g.font = '11px system-ui,sans-serif'; g.fillText(cfg.xlabel, m.l + (W - m.l - m.r) / 2, H - 14);
+  g.save(); g.translate(11, m.t + (H - m.t - m.b) / 2); g.rotate(-Math.PI / 2); g.fillText(cfg.ylabel, 0, 0); g.restore();
+  if (cfg.hline) { g.save(); g.setLineDash([5, 4]); g.strokeStyle = cfg.hline.color; g.lineWidth = 2; g.beginPath(); g.moveTo(m.l, Y(cfg.hline.y)); g.lineTo(W - m.r, Y(cfg.hline.y)); g.stroke(); g.restore(); }
+  if (hi >= 0) { const hx = X(cfg.series[0].x[hi]); g.strokeStyle = '#c9c4b8'; g.beginPath(); g.moveTo(hx, m.t); g.lineTo(hx, H - m.b); g.stroke(); }
+  cfg.series.forEach(s => {
+    const n = s.x.length, upto = prog * (n - 1);
+    g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = 2.4; g.lineJoin = 'round'; g.beginPath();
+    for (let i = 0; i < n && i <= Math.ceil(upto); i++) {
+      let x = X(s.x[i]), y = Y(s.y[i]);
+      if (i > upto) { const f = upto - (i - 1); x = X(s.x[i - 1]) + (x - X(s.x[i - 1])) * f; y = Y(s.y[i - 1]) + (y - Y(s.y[i - 1])) * f; }
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+    if (n <= 40) for (let i = 0; i <= Math.floor(upto); i++) { g.beginPath(); g.arc(X(s.x[i]), Y(s.y[i]), i === hi ? 5 : 2.8, 0, 7); g.fill(); }
+  });
+}
+function grafica(cont, cfg, leyenda) {
+  cont.insertAdjacentHTML('beforeend', '<div class="chart"><canvas></canvas><div class="tip"></div><div class="legend">' + leyenda + '</div></div>');
+  const box = cont.lastElementChild, cv = box.querySelector('canvas'), tip = box.querySelector('.tip');
+  if (RM) drawChart(cv, cfg);
+  else { const t0 = performance.now(); const step = t => { const k = Math.min(1, (t - t0) / 700); drawChart(cv, cfg, 1 - Math.pow(1 - k, 2)); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  const mover = e => {
+    const r = cv.getBoundingClientRect(), px = e.clientX - r.left, s = cfg.series[0];
+    let best = 0, bd = Infinity; s.x.forEach((x, i) => { const d = Math.abs(cv._X(x) - px); if (d < bd) { bd = d; best = i; } });
+    drawChart(cv, cfg, 1, best);
+    tip.innerHTML = cfg.tip(best); tip.style.opacity = 1;
+    tip.style.left = Math.max(60, Math.min(r.width - 60, cv._X(s.x[best]))) + 6 + 'px';
+    tip.style.top = Math.max(40, cv._Y(Math.max(...cfg.series.map(q => q.y[best])))) + 10 + 'px';
+  };
+  cv.addEventListener('pointermove', mover); cv.addEventListener('pointerdown', mover);
+  cv.addEventListener('pointerleave', () => { tip.style.opacity = 0; drawChart(cv, cfg); });
+}
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => document.querySelectorAll('section.on canvas').forEach(c => c._cfg && drawChart(c, c._cfg)), 120); });
+
+// --- acciones de cada opción ---
+const acciones = {
+  1() {
+    const lat = leer('fcLat', 'Latidos');
+    const r = frecuenciaCardiaca(lat);
+    registrarEvento(r.desc, r.lpm);
+    pintar(1, lectura(r.lpm, 0, 'lpm', r.clase, r.alerta) +
+      gauge(r.lpm, 30, 160, [{ hasta: 60, c: 'bad', t: '< 60' }, { hasta: 100, c: 'ok', t: '60–100' }, { hasta: 160, c: 'bad', t: '> 100' }]));
+  },
+  2() {
+    const ini = leer('tIni', 'Inicial'), fin = leer('tFin', 'Final');
+    const filas = tablaTemperatura(ini, fin);
+    registrarEvento('Temperatura inicial (°C)', ini);
+    pintar(2, filas.length
+      ? '<div class="tw"><table><thead><tr><th class="n">°C</th><th class="n">°F</th></tr></thead><tbody>' +
+        filas.map(f => '<tr><td class="n">' + fmtN(f.C) + '</td><td class="n">' + f1(f.F) + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<div class="empty">No hay temperaturas impares en ese rango.</div>');
+  },
+  3() {
+    if ($('gIn').value.trim() !== '') { lect3.push(leer('gIn', 'Lectura')); $('gIn').value = ''; pintarLect(); }
+    const r = promedioGlucosa(lect3.length, lect3);
+    if (r.error) throw new Error(r.error);
+    registrarEvento('Promedio de glucosa (mg/dL)', r.promedio);
+    pintar(3, lectura(r.promedio, 2, 'mg/dL de promedio · ' + lect3.length + ' lecturas'));
+  },
+  4() {
+    const P = leer('bP', 'Población inicial'), r = leer('bR', 'Tasa por hora'), L = leer('bL', 'Límite');
+    const s = crecimientoBacteriano(P, r, L);
+    if (s.error) throw new Error(s.error);
+    registrarEvento('Horas para superar el límite', s.t);
+    pintar(4, lectura(s.t, 0, 'horas para superar ' + fmtN(L) + ' bacterias'));
+    grafica($('res4'), { series: [{ x: s.horas, y: s.bacterias, color: '#14213d' }], xlabel: 'Tiempo (horas)', ylabel: 'Bacterias',
+      tip: i => 'Hora ' + s.horas[i] + '<br>' + Math.round(s.bacterias[i]).toLocaleString('es-MX') + ' bact.' }, '<span style="--c:#14213d">Bacterias</span>');
+    $('res4').insertAdjacentHTML('beforeend', '<details><summary>Ver tabla por hora</summary><div class="tw"><table><thead><tr><th class="n">Hora</th><th class="n">Bacterias</th></tr></thead><tbody>' +
+      s.horas.slice(1).map((h, i) => '<tr><td class="n">' + h + '</td><td class="n">' + Math.round(s.bacterias[i + 1]).toLocaleString('es-MX') + '</td></tr>').join('') + '</tbody></table></div></details>');
+  },
+  5() {
+    const C = leer('fC', 'Concentración inicial'), k = leer('fK', 'Fracción eliminada'), Cmin = leer('fMin', 'Concentración mínima'), N = leer('fN', 'Horas');
+    const s = eliminacionFarmaco(C, k, Cmin, N);
+    if (s.error) throw new Error(s.error);
+    registrarEvento('Concentración final (mg/L)', s.Cfinal);
+    const bajo = s.Cfinal < Cmin;
+    pintar(5, lectura(s.Cfinal, 2, 'mg/L al final', bajo ? 'Redosificar' : 'Sobre el mínimo', bajo));
+    grafica($('res5'), { series: [{ x: s.horas, y: s.concentracion, color: '#14213d' }], hline: { y: Cmin, color: '#dc2626' }, xlabel: 'Tiempo (horas)', ylabel: 'mg/L',
+      tip: i => 'Hora ' + s.horas[i] + '<br>' + f2(s.concentracion[i]) + ' mg/L' }, '<span style="--c:#14213d">Concentración</span><span class="dash" style="--c:#dc2626">Mínima efectiva</span>');
+    $('res5').insertAdjacentHTML('beforeend', '<details><summary>Ver tabla por hora</summary><div class="tw"><table><thead><tr><th class="n">Hora</th><th class="n">mg/L</th><th></th></tr></thead><tbody>' +
+      s.filas.map(f => '<tr' + (f.redosificar ? ' class="redo"' : '') + '><td class="n">' + f.h + '</td><td class="n">' + f2(f.C) + '</td><td>' + (f.redosificar ? 'Redosificar' : '') + '</td></tr>').join('') + '</tbody></table></div></details>');
+  },
+  6() {
+    const s = leer('pS', 'Sistólica');
+    const r = clasificarPresion(s);
+    if (r.error) throw new Error(r.error);
+    registrarEvento(r.desc, s);
+    pintar(6, lectura(s, Number.isInteger(s) ? 0 : 1, 'mmHg', r.clase, r.alerta) +
+      gauge(s, 80, 180, [{ hasta: 120, c: 'ok', t: 'Normal' }, { hasta: 140, c: 'bad', t: 'Elevada' }, { hasta: 180, c: 'bad', t: 'Alta' }]));
+  },
+  7() {
+    const ini = entero(leer('eIni', 'Edad inicial'), 'Edad inicial'), fin = entero(leer('eFin', 'Edad final'), 'Edad final');
+    const r = tablaFCMax(ini, fin);
+    if (r.error) throw new Error(r.error);
+    registrarEvento('Tabla FC máxima, edad inicial', ini);
+    t7 = { tabla: r.tabla, ini, fin };
+    pintar(7, '<p class="note" style="margin:0">La tabla tiene ' + r.filas + ' filas y ' + r.columnas + ' columnas.</p><div class="tw"><table id="tab7"><thead><tr><th class="n">Edad</th><th class="n">FC máx</th><th class="n">50 %</th><th class="n">85 %</th></tr></thead><tbody>' +
+      r.tabla.map(f => '<tr class="click" data-e="' + f[0] + '"><td class="n">' + f[0] + '</td><td class="n">' + f[1] + '</td><td class="n">' + fmtN(f[2]) + '</td><td class="n">' + fmtN(f[3]) + '</td></tr>').join('') + '</tbody></table></div>');
+    const x = r.tabla.map(f => f[0]);
+    grafica($('res7'), { series: [{ x, y: r.tabla.map(f => f[1]), color: '#14213d' }, { x, y: r.tabla.map(f => f[2]), color: '#15803d' }, { x, y: r.tabla.map(f => f[3]), color: '#e08a1e' }],
+      xlabel: 'Edad (años)', ylabel: 'lpm', tip: i => x[i] + ' años<br>máx ' + r.tabla[i][1] + ' · ' + fmtN(r.tabla[i][2]) + '–' + fmtN(r.tabla[i][3]) },
+      '<span style="--c:#14213d">FC máxima</span><span style="--c:#15803d">Zona baja (50%)</span><span style="--c:#e08a1e">Zona alta (85%)</span>');
+    $('tab7').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { $('eQ').value = tr.dataset.e; correr('7q'); });
+    $('q7').hidden = false; $('res7q').innerHTML = ''; clearErr('7q');
+  },
+  '7q'() {
+    if (!t7) throw new Error('Primero genera la tabla.');
+    const q = entero(leer('eQ', 'Edad a consultar'), 'Edad a consultar');
+    const r = consultarEdad(t7.tabla, t7.ini, t7.fin, q);
+    if (r.error) { $('tab7').querySelectorAll('tbody tr').forEach(tr => tr.classList.remove('hl')); throw new Error(r.error); }
+    $('tab7').querySelectorAll('tbody tr').forEach((tr, i) => tr.classList.toggle('hl', i === r.fila - 1));
+    const d = r.datos;
+    pintar('7q', lectura(d[1], 0, 'lpm máx a los ' + d[0] + ' años · zona ' + fmtN(d[2]) + ' a ' + fmtN(d[3]) + ' lpm · fila ' + r.fila));
+  },
+  8() {
+    const p = leer('iP', 'Peso'), e = leer('iE', 'Estatura');
+    const r = calculoIMC(p, e);
+    if (r.error) throw new Error(r.error);
+    registrarEvento('IMC', r.IMC);
+    pintar(8, lectura(r.IMC, 1, 'kg/m² · índice de masa corporal'));
+  },
+  9() {
+    const lista = [...$('pRows').children].map(row => {
+      const v = c => row.querySelector(c).value.trim();
+      return { nombre: v('.pn'), peso: v('.pp') === '' ? NaN : Number(v('.pp')), estatura: v('.pe') === '' ? NaN : Number(v('.pe')) };
+    });
+    const r = evaluarPacientes(lista);
+    if (r.error) throw new Error(r.error);
+    reporte = r.reporte; store.set(KEY_REP, reporte);
+    registrarEvento('Pacientes evaluados', r.N);
+    pintar(9, '<div class="tw" style="margin-top:0"><table><thead><tr><th>Nombre</th><th class="n">kg</th><th class="n">m</th><th class="n">IMC</th><th>Categoría</th></tr></thead><tbody>' +
+      r.filas.map(f => '<tr><td>' + esc(f.nombre) + '</td><td class="n">' + f1(f.peso) + '</td><td class="n">' + f2(f.estatura) + '</td><td class="n">' + f1(f.imc) + '</td><td><span class="pill' + (f.categoria === 'Normal' ? ' ok' : '') + '">' + f.categoria + '</span></td></tr>').join('') +
+      '</tbody></table></div><div class="sum">' +
+      Object.entries(r.cuenta).map(([k, v]) => '<div' + (k === 'Normal' ? ' class="nrm"' : '') + '><span>' + k + '</span><i><b data-w="' + (v / r.N * 100) + '"></b></i><em>' + v + '</em></div>').join('') +
+      '</div><div class="acts"><button class="go ghost" type="button" onclick="descargar(\'reporte_pacientes.txt\', reporte)">↓ reporte_pacientes.txt</button></div>');
+  }
+};
+function correr(op) { clearErr(op); try { acciones[op](); } catch (e) { showErr(op, e.message); } }
+document.querySelectorAll('form[data-op]').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); correr(f.dataset.op); }));
+
+// ejemplos (llenan y calculan)
+document.querySelectorAll('.ex[data-ex]').forEach(b => b.onclick = () => {
+  const d = JSON.parse(b.dataset.ex); Object.entries(d).forEach(([k, v]) => $(k).value = v);
+  correr(b.closest('section').id.slice(2));
+});
+
+// opción 3: lecturas
+function pintarLect() {
+  $('gChips').innerHTML = lect3.map((v, i) => '<span>' + fmtN(v) + '<button type="button" class="x" data-i="' + i + '" aria-label="Quitar">×</button></span>').join('');
+  $('gK').textContent = 'k = ' + lect3.length + (lect3.length === 1 ? ' lectura' : ' lecturas');
+  $('gChips').querySelectorAll('.x').forEach(x => x.onclick = () => { lect3.splice(+x.dataset.i, 1); pintarLect(); });
+}
+function agregarLect() {
+  clearErr(3);
+  try { lect3.push(leer('gIn', 'Lectura')); $('gIn').value = ''; $('gIn').focus(); pintarLect(); } catch (e) { showErr(3, e.message); }
+}
+$('gAdd').onclick = agregarLect;
+$('gIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if ($('gIn').value.trim() === '' && lect3.length) correr(3); else agregarLect(); } });
+$('ex3').onclick = () => { lect3 = [90, 100, 110]; pintarLect(); correr(3); };
+
+// opción 9: filas de pacientes
+function filaPac(n = '', p = '', e = '') {
+  nRow++;
+  const d = document.createElement('div'); d.className = 'prow';
+  d.innerHTML = '<span class="idx"></span>' +
+    '<label class="fld">Nombre<div><input class="pn" type="text" autocomplete="off" placeholder="Nombre inventado" value="' + esc(n) + '"></div></label>' +
+    '<label class="fld">Peso<div><input class="pp" type="number" inputmode="decimal" step="any" value="' + p + '"><small>kg</small></div></label>' +
+    '<label class="fld">Estatura<div><input class="pe" type="number" inputmode="decimal" step="any" value="' + e + '"><small>m</small></div></label>' +
+    '<button type="button" class="x" aria-label="Quitar paciente">×</button>';
+  d.querySelector('.x').onclick = () => { d.remove(); numerar(); };
+  $('pRows').appendChild(d); numerar(); return d;
+}
+function numerar() {
+  const rows = [...$('pRows').children];
+  rows.forEach((r, i) => r.querySelector('.idx').textContent = i + 1);
+  $('pN').textContent = 'N = ' + rows.length + (rows.length === 1 ? ' paciente' : ' pacientes');
+}
+$('pAdd').onclick = () => { if ($('pRows').children.length >= 30) return showErr(9, 'Usa máximo 30 pacientes.'); filaPac().querySelector('.pn').focus(); };
+$('ex9').onclick = () => { $('pRows').innerHTML = ''; filaPac('Ana', 55, 1.60); filaPac('Luis', 90, 1.75); filaPac('Sofía', 45, 1.65); correr(9); };
+filaPac();
+
+// opción 10: historial
+function pintarHistorial() {
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === filtro));
+  const lista = bitacora.map((l, i) => [l, i]).filter(([l]) => filtro === 'todo' || esAlerta(l)).reverse();
+  if (!bitacora.length) { $('logBox').innerHTML = '<div class="empty">Aún no hay registros en la bitácora.</div>'; return; }
+  if (!lista.length) { $('logBox').innerHTML = '<div class="empty">No hay alertas registradas.</div>'; return; }
+  $('logBox').innerHTML = '<ul class="log">' + lista.map(([l]) => {
+    const [f, d, v] = l.split(' | ');
+    return '<li' + (d.startsWith('ALERTA') ? ' class="al"' : '') + '><time>' + esc(f) + '</time><span class="d">' + esc(d) + '</span><span class="v">' + esc(v) + '</span></li>';
+  }).join('') + '</ul>';
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { filtro = b.dataset.f; pintarHistorial(); });
+function descargar(nombre, texto) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+  a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('dlLog').onclick = () => { clearErr(10); if (!bitacora.length) return showErr(10, 'Aún no hay registros en la bitácora.'); descargar('bitacora.txt', bitacora.join('\n') + '\n'); };
+$('dlRep').onclick = () => { clearErr(10); if (!reporte) return showErr(10, 'Todavía no hay reporte. Usa primero la opción 9.'); descargar('reporte_pacientes.txt', reporte); };
+let armado = 0;
+$('clr').onclick = () => {
+  const b = $('clr');
+  if (!armado) { armado = 1; b.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { armado = 0; b.textContent = 'Borrar'; }, 3000); return; }
+  armado = 0; b.textContent = 'Borrar';
+  bitacora = []; reporte = ''; store.del(KEY_LOG); store.del(KEY_REP); contadores(); pintarHistorial();
+};
+
+// inicio
+contadores();
+abrir(/^#(10|[1-9])$/.test(location.hash) ? location.hash.slice(1) : 1);
+</script>
+</body>
+</html>
